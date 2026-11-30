@@ -51,6 +51,7 @@ Replace `demo` with a catalog of your workspace.
 databricks schemas create update_repos_rag demo --profile <profile>
 databricks volumes create demo update_repos_rag raw MANAGED --profile <profile>
 databricks fs cp -r data/docs dbfs:/Volumes/demo/update_repos_rag/raw/docs --profile <profile>
+databricks fs mkdir dbfs:/Volumes/demo/update_repos_rag/raw/questions --profile <profile>
 databricks fs cp data/questions/questions.csv dbfs:/Volumes/demo/update_repos_rag/raw/questions/questions.csv --profile <profile>
 databricks bundle deploy -t dev --var catalog=demo --profile <profile>
 databricks bundle run rag_refresh -t dev --var catalog=demo --profile <profile>
