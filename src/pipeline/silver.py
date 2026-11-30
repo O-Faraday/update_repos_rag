@@ -23,7 +23,7 @@ chunk_udf = F.udf(split_text, ArrayType(StringType()))
 
 
 @dlt.table
-@dlt.expect("has_body", "body IS NOT NULL")
+@dlt.expect("has_chunk", "chunk IS NOT NULL")
 def silver_chunks():
     docs = dlt.read("docs_current")
     return (
