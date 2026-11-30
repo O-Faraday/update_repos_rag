@@ -1,0 +1,6 @@
+# Libraries of the help center's Python code.
+databricks-vectorsearch==0.40
+langchain==0.1.20
+langchain-community==0.0.38
+mlflow==2.9.2
+requests==2.31.0

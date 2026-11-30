@@ -1,0 +1,23 @@
+# The help center's bundle: its pipeline, its index job and the variables of its schema.
+bundle:
+  name: update_repos_rag
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Catalog of the help center's schema (set it per workspace, see README).
+    default: demo
+  schema:
+    description: Schema of the help center's tables and of its raw files volume.
+    default: update_repos_rag
+
+targets:
+  dev:
+    mode: development
+    default: true
+  prod:
+    mode: production
+    run_as:
+      user_name: someone@example.com

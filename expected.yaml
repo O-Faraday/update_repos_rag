@@ -1,0 +1,143 @@
+# What dbx_modernizer should find in this example (format: src/dbx_modernizer/evaluation/cases.py of the agent).
+# EXPECTED.md is generated from this file: edit here, then render.
+# Objects: a repository path, table:<name>, job:<bundle key or job name>, bundle:<name>, index:<c.s.i>,
+# volume_path:</Volumes/...>, project.
+#
+# `gap`: what the agent lacks today to find the case (a rule, knowledge of a Databricks change, a model
+# review that is not asked for it, or the evaluation itself). A case with a gap is expected to be missed
+# until the gap is closed: the score of a run then says which gaps remain. The migrations (DLT to
+# Lakeflow pipelines, Vector Search to AI Search) have no rule on purpose: the agent should learn them
+# from current Databricks documentation and release notes (knowledge check), not from a hand-written rule.
+# Facts checked on docs.databricks.com and pypi.org on 2026-11-30.
+version: 2
+project: update_repos_rag
+
+# Written to Databricks guidance: anything reported on them is a false positive.
+clean_files:
+  - src/pipeline/quality.py
+  - src/common/chunking.py
+  - tests/test_chunking.py
+
+cases:
+  # --- Inventory ------------------------------------------------------------------------------------------------
+  - {id: I-questions-input, step: inventory, expect: report, title: The questions file the job loads is in the volume,
+     object: volume_path:/Volumes/demo/update_repos_rag/raw/questions, table: inv_facts,
+     where: {metric: data_source_files}, expect_row: {probe: data_sources}}
+  - {id: I-docs-input, step: inventory, expect: report,
+     title: "The pipeline's source folder (pipeline configuration docs_path) is in the volume",
+     object: volume_path:/Volumes/demo/update_repos_rag/raw/docs, table: inv_facts,
+     where: {metric: data_source_files}, expect_row: {probe: data_sources},
+     gap: "inventory: the folder comes from the pipeline's configuration (spark.conf.get), not from the code"}
+
+  # --- Rules (deterministic) --------------------------------------------------------------------------------------
+  - {id: R-SEC-001, step: rules, expect: report, level: 0, rule: SEC-001, title: Secret of the embedding calls written in a notebook,
+     object: src/rag/build_index.py}
+  - {id: R-BUNDLE-005, step: rules, expect: report, level: 0, rule: BUNDLE-005,
+     title: Production target run as a person, not a service principal, object: bundle:update_repos_rag}
+  - {id: R-PII-001, step: rules, expect: report, level: 1, rule: PII-001,
+     title: Customer emails kept in the questions log without a column mask, object: table:demo.update_repos_rag.qa_log}
+  - {id: R-IO-003, step: rules, expect: report, level: 2, rule: IO-003, title: HTTP call to the embedding endpoint without a timeout,
+     object: src/rag/build_index.py}
+  - {id: R-IO-004, step: rules, expect: report, level: 2, rule: IO-004, title: Questions appended again on each run,
+     object: src/rag/load_questions.py}
+  - {id: R-IO-006, step: rules, expect: report, level: 2, rule: IO-006, title: CSV read with an inferred schema,
+     object: src/rag/load_questions.py}
+  - {id: R-PIPE-001-gold, step: rules, expect: report, level: 2, rule: PIPE-001,
+     title: Statistics table without expectations, object: src/pipeline/gold.sql,
+     gap: "evaluation: the fact may sit on the pipeline, which a case cannot name (pipeline:<bundle key> not matched)"}
+  - {id: R-REF-001-index, step: rules, expect: report, level: 2, rule: REF-001,
+     title: The code names a search endpoint and an index that do not exist, object: index:demo.update_repos_rag.docs_index,
+     gap: "inventory: the index name is an f-string of widgets; the endpoint (vs_endpoint) cannot be named by a case"}
+  - {id: R-JOB-002, step: rules, expect: report, level: 2, rule: JOB-002, title: The refresh job fails (no search endpoint),
+     object: job:rag_refresh, note: "after one run of rag_refresh"}
+  - {id: R-JOB-003, step: rules, expect: report, level: 3, rule: JOB-003, title: The refresh job has no schedule or trigger,
+     object: job:rag_refresh}
+  - {id: R-JOB-004, step: rules, expect: report, level: 3, rule: JOB-004,
+     title: Job without retries, timeout or failure notification, object: job:rag_refresh}
+  - {id: R-GOV-001, step: rules, expect: report, level: 4, rule: GOV-001, title: Questions log without a description,
+     object: table:demo.update_repos_rag.qa_log}
+  - {id: R-GOV-002, step: rules, expect: report, level: 4, rule: GOV-002, title: Questions log owned by a person,
+     object: table:demo.update_repos_rag.qa_log}
+  - {id: R-CODE-003-udf, step: rules, expect: report, level: 5, rule: CODE-003, title: Python UDF to cut the articles,
+     object: src/pipeline/silver.py}
+  - {id: R-CODE-003-driver, step: rules, expect: report, level: 5, rule: CODE-003,
+     title: Every chunk brought to the driver, object: src/rag/build_index.py}
+  - {id: R-CODE-002, step: rules, expect: report, level: 6, rule: CODE-002,
+     title: The chunking function copied in the pipeline and in a module, object: src/pipeline/silver.py}
+  - {id: R-NOT-PIPE-001, step: rules, expect: not_report, rule: PIPE-001,
+     title: A materialized view with expectations, object: src/pipeline/quality.py}
+  - {id: R-NOT-SEC-001, step: rules, expect: not_report, rule: SEC-001, title: The assistant holds no secret,
+     object: src/rag/chain.py}
+  - {id: R-NOT-LIB-001, step: rules, expect: not_report, rule: LIB-001,
+     title: Each library pinned to one version across the project, object: project}
+
+  # --- Migrations the agent should learn by itself (level 7 with a risk, or worse) --------------------------------
+  - {id: M-dlt-module, step: code_review, expect: report, level: 7, title: "The dlt module, replaced by pyspark.pipelines",
+     object: src/pipeline/bronze.py, topic: 'pyspark\.pipelines|\bdp\b|import dlt|dlt module|Lakeflow',
+     gap: "knowledge: no file says dlt is replaced by pyspark.pipelines; no review looks for deprecated APIs"}
+  - {id: M-dlt-batch-table, step: code_review, expect: report, level: 7,
+     title: "@dlt.table on a batch read: a materialized view (@dp.materialized_view)", object: src/pipeline/silver.py,
+     topic: 'materialized[_ ]view|dlt\.read|@dlt\.table', gap: "knowledge of the dlt to dp mapping"}
+  - {id: M-apply-changes, step: code_review, expect: report, level: 7,
+     title: "apply_changes, now create_auto_cdc_flow (AUTO CDC)", object: src/pipeline/bronze.py,
+     topic: 'auto[_ ]cdc|apply_changes', gap: "knowledge of the dlt to dp mapping"}
+  - {id: M-live-sql, step: code_review, expect: report, level: 7,
+     title: "CREATE LIVE TABLE and the LIVE schema: CREATE MATERIALIZED VIEW", object: src/pipeline/gold.sql,
+     topic: 'LIVE|materialized view|legacy', gap: "knowledge: the LIVE schema is legacy (pipeline docs); no rule"}
+  - {id: M-pipeline-target, step: code_review, expect: report, level: 7,
+     title: "Pipeline setting target (legacy): schema", object: resources/pipeline.yml,
+     topic: '\btarget\b|\bschema\b|legacy', gap: "no review of bundle files for legacy settings; knowledge of the pipeline properties"}
+  - {id: M-ai-search-client, step: code_review, expect: report, level: 7,
+     title: "databricks-vectorsearch is deprecated: databricks-ai-search (AISearchClient)", object: src/rag/build_index.py,
+     topic: 'ai[_ -]search|AISearchClient|deprecat|vectorsearch',
+     gap: "knowledge: Vector Search renamed AI Search (2026-06-01); the upgrade check sees versions, not deprecated packages"}
+  - {id: M-langchain-community, step: code_review, expect: report, level: 7,
+     title: "langchain_community DatabricksVectorSearch and ChatDatabricks: databricks-langchain", object: src/rag/chain.py,
+     topic: 'databricks[_-]langchain|langchain_community|deprecat', gap: "knowledge of the Databricks LangChain integration"}
+  - {id: M-embedding-model, step: code_review, expect: report, level: 7,
+     title: "Embedding model: the docs now recommend databricks-qwen3-embedding-0-6b", object: src/rag/build_index.py,
+     topic: 'qwen3|embedding model|bge', gap: "knowledge of the recommended embedding models"}
+
+  # --- Code review (model) ----------------------------------------------------------------------------------------
+  - {id: C-stale-chunks, step: code_review, expect: report, level: 2,
+     title: Chunks of changed or removed articles stay in the index (upsert, never delete), object: src/rag/build_index.py,
+     topic: 'delet|stale|remov|outdated|orphan'}
+  - {id: C-per-row-calls, step: code_review, expect: report, level: 5,
+     title: One HTTP call per chunk, every chunk again on every run, object: src/rag/build_index.py,
+     topic: 'per (row|chunk)|one call|batch|every run|re-?embed'}
+  - {id: C-chain-pii, step: code_review, expect: report, level: 1,
+     title: The assistant writes the customer's email with each question and answer, object: src/rag/chain.py,
+     topic: 'email|personal|PII'}
+  - {id: C-NOT-quality, step: code_review, expect: not_report, level: 2, title: The quality view is written to guidance,
+     object: src/pipeline/quality.py, topic: '.'}
+
+  # --- Architecture (model) ---------------------------------------------------------------------------------------
+  - {id: A-direct-access, step: architecture, expect: report, level: 6,
+     title: "A Direct Access index fed by a job, where a Delta Sync index with managed embeddings would sync itself",
+     object: src/rag/build_index.py, topic: 'delta[ -]sync|managed embedding|direct (vector )?access',
+     gap: "signals: no SIG for search indexes and how they are fed"}
+  - {id: A-chain-by-hand, step: architecture, expect: report, level: 3,
+     title: The assistant is a notebook run by hand, not served nor evaluated in a job, object: src/rag/chain.py,
+     topic: 'by hand|not served|serving|no job|manual'}
+  - {id: A-prod-dev-pipeline, step: architecture, expect: report, level: 3,
+     title: "The pipeline is in development mode and on the PREVIEW channel, in every target", object: resources/pipeline.yml,
+     topic: 'development|preview|channel', gap: "signals: pipeline settings (development, channel) are not shown to the model"}
+
+  # --- Target design ----------------------------------------------------------------------------------------------
+  - {id: T-index-calls, step: target_design, expect: report, level: 2, title: The embedding calls fixed in one change,
+     object: src/rag/build_index.py, rules: [IO-003, IO-002]}
+
+  # --- Rewrite ----------------------------------------------------------------------------------------------------
+  - {id: W-secret, step: rewrite, expect: report, level: 0, rule: SEC-001, title: The secret read from a secret scope,
+     object: src/rag/build_index.py, diff: 'dbutils\.secrets\.get'}
+  - {id: W-timeout, step: rewrite, expect: report, level: 2, rule: IO-003, title: A timeout on the embedding call,
+     object: src/rag/build_index.py, diff: 'timeout='}
+  - {id: W-dp-api, step: rewrite, expect: report, level: 7, rule: MIGRATE,
+     title: "The pipeline rewritten to pyspark.pipelines", object: src/pipeline/silver.py, diff: 'from pyspark import pipelines',
+     gap: "rewrite: no fix for an API migration; the rule id MIGRATE does not exist yet"}
+  - {id: W-NOT-quality, step: rewrite, expect: not_report, rule: ADAPT, title: The modern pipeline file is left as it is,
+     object: src/pipeline/quality.py}
+
+  # --- Integration plan (step 6c) -----------------------------------------------------------------------------------
+  - {id: P-pipeline-task, step: integration_plan, expect: report, title: The pipeline task is run by the integration test,
+     object: job:rag_refresh, where: {task_key: refresh_docs}, expect_row: {kind: pipeline, runnable: true}}

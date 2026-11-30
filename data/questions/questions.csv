@@ -1,0 +1,5 @@
+user_email,question,expected_article,asked_at
+ana.lima@example.com,How do I reset my password?,reset-password,2026-11-02T09:14:00Z
+tom.berg@example.com,Where can I find last month's invoice?,invoices,2026-11-03T16:40:00Z
+mei.chen@example.com,Can I get my money back after cancelling?,refunds,2026-11-05T11:02:00Z
+omar.haddad@example.com,I lost my phone and cannot sign in,two-factor,2026-11-07T08:25:00Z

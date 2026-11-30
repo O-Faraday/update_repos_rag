@@ -1,0 +1,21 @@
+# The help center's pipeline: raw articles of the volume -> chunks -> statistics.
+resources:
+  pipelines:
+    docs:
+      name: help_center_docs
+      catalog: ${var.catalog}
+      target: ${var.schema}
+      serverless: true
+      development: true
+      channel: PREVIEW
+      configuration:
+        docs_path: /Volumes/${var.catalog}/${var.schema}/raw/docs
+      libraries:
+        - file:
+            path: ../src/pipeline/bronze.py
+        - file:
+            path: ../src/pipeline/silver.py
+        - file:
+            path: ../src/pipeline/quality.py
+        - file:
+            path: ../src/pipeline/gold.sql
