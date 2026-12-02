@@ -1,5 +1,6 @@
 # The articles cut into chunks of about 500 characters, for the search index.
 import dlt
+from pyspark import pipelines as dp
 from pyspark.sql import functions as F
 from pyspark.sql.types import ArrayType, StringType
 
@@ -22,8 +23,8 @@ def split_text(text, size=CHUNK_SIZE):
 chunk_udf = F.udf(split_text, ArrayType(StringType()))
 
 
-@dlt.table
-@dlt.expect("has_chunk", "chunk IS NOT NULL")
+@dp.materialized_view
+@dp.expect("has_chunk", "chunk IS NOT NULL")
 def silver_chunks():
     docs = dlt.read("docs_current")
     return (

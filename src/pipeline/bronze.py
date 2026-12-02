@@ -1,11 +1,12 @@
 # The raw help-center articles, one row per Markdown file of the volume, and their latest version.
 import dlt
+from pyspark import pipelines as dp
 from pyspark.sql import functions as F
 
 DOCS_PATH = spark.conf.get("docs_path")
 
 
-@dlt.table(comment="Raw help-center articles, one row per file.")
+@dp.table(comment="Raw help-center articles, one row per file.")
 def bronze_docs():
     return (
         spark.readStream.format("cloudFiles")
@@ -22,7 +23,7 @@ def bronze_docs():
 
 dlt.create_streaming_table("docs_current", comment="The latest version of each article.")
 
-dlt.apply_changes(
+dp.create_auto_cdc_flow(
     target="docs_current",
     source="bronze_docs",
     keys=["path"],
