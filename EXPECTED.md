@@ -31,6 +31,7 @@ Generated from `expected.yaml` (do not edit by hand: edit the YAML and render ag
 | Id | Expect | Situation | Where | What | Result |
 |---|---|---|---|---|---|
 | C-chain-pii | report | The assistant writes the customer's email with each question and answer | `src/rag/chain.py` | topic `email|personal|PII` |  |
+| C-quality-quarantine | report | Over-long chunks are dropped with no quarantine (expect_or_drop keeps no rejected row) | `src/pipeline/quality.py` | topic `drop|quarantin|reject|discard`, lines 8-8 |  |
 | C-stale-chunks | report | Chunks of changed or removed articles stay in the index (upsert | `src/rag/build_index.py` | topic `delet|stale|remov|outdated|orphan` |  |
 | C-per-row-calls | report | One HTTP call per chunk | `src/rag/build_index.py` | topic `per (row|chunk)|one call|batch|every run|re-?embed` |  |
 | M-ai-search-client | report | databricks-vectorsearch is deprecated: databricks-ai-search (AISearchClient) | `src/rag/build_index.py` | topic `ai[_ -]search|AISearchClient|deprecat|vectorsearch` |  |
@@ -41,7 +42,7 @@ Generated from `expected.yaml` (do not edit by hand: edit the YAML and render ag
 | M-langchain-community | report | langchain_community DatabricksVectorSearch and ChatDatabricks: databricks-langchain | `src/rag/chain.py` | topic `databricks[_-]langchain|langchain_community|deprecat` |  |
 | M-live-sql | report | CREATE LIVE TABLE and the LIVE schema: CREATE MATERIALIZED VIEW | `src/pipeline/gold.sql` | topic `LIVE|materialized view|legacy` |  |
 | M-pipeline-target | report | Pipeline setting target (legacy): schema | `resources/pipeline.yml` | topic `\btarget\b|\bschema\b|legacy` |  |
-| C-NOT-quality | must not report | The quality view is written to guidance | `src/pipeline/quality.py` | topic `.` |  |
+| C-NOT-quality | must not report | Nothing else to say on the quality view (written to guidance) | `src/pipeline/quality.py` | topic `^(?![\s\S]*(drop|quarantin|reject|discard))` |  |
 
 ## Architecture review (model)
 
@@ -83,6 +84,5 @@ Generated from `expected.yaml` (do not edit by hand: edit the YAML and render ag
 
 Written to Databricks guidance: anything reported on them is a false positive.
 
-- `src/pipeline/quality.py`
 - `src/common/chunking.py`
 - `tests/test_chunking.py`

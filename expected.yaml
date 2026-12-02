@@ -14,7 +14,8 @@ project: update_repos_rag
 
 # Written to Databricks guidance: anything reported on them is a false positive.
 clean_files:
-  - src/pipeline/quality.py
+  # src/pipeline/quality.py is no longer clean (2026-12-02, decided with the product owner): the review's remark that
+  # expect_or_drop loses the over-long chunks without a quarantine is right (C-quality-quarantine).
   - src/common/chunking.py
   - tests/test_chunking.py
 
@@ -108,8 +109,12 @@ cases:
   - {id: C-chain-pii, step: code_review, expect: report, level: 1,
      title: The assistant writes the customer's email with each question and answer, object: src/rag/chain.py,
      topic: 'email|personal|PII'}
-  - {id: C-NOT-quality, step: code_review, expect: not_report, level: 2, title: The quality view is written to guidance,
-     object: src/pipeline/quality.py, topic: '.'}
+  - {id: C-quality-quarantine, step: code_review, expect: report, level: 2,
+     title: Over-long chunks are dropped with no quarantine (expect_or_drop keeps no rejected row),
+     object: src/pipeline/quality.py, topic: 'drop|quarantin|reject|discard', lines: [8, 8]}
+  - {id: C-NOT-quality, step: code_review, expect: not_report, level: 2,
+     title: Nothing else to say on the quality view (written to guidance), object: src/pipeline/quality.py,
+     topic: '^(?![\s\S]*(drop|quarantin|reject|discard))'}
 
   # --- Architecture (model) ---------------------------------------------------------------------------------------
   - {id: A-direct-access, step: architecture, expect: report, level: 6,
