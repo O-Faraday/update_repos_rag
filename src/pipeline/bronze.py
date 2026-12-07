@@ -6,10 +6,14 @@ DOCS_PATH = spark.conf.get("docs_path")
 
 
 @dlt.table(comment="Raw help-center articles, one row per file.")
+@dlt.expect_or_drop("path_not_null", "path IS NOT NULL")
+@dlt.expect_or_drop("modified_at_not_null", "modified_at IS NOT NULL")
+@dlt.expect("body_not_null", "body IS NOT NULL")
 def bronze_docs():
     return (
         spark.readStream.format("cloudFiles")
         .option("cloudFiles.format", "text")
+        .option("cloudFiles.allowOverwrites", "true")
         .option("wholetext", "true")
         .load(DOCS_PATH)
         .select(
