@@ -12,4 +12,5 @@ questions = (
     .option("inferSchema", "true")
     .load(f"/Volumes/{CATALOG}/{SCHEMA}/raw/questions")
 )
-questions.write.mode("append").saveAsTable(f"{CATALOG}.{SCHEMA}.qa_log")
+# The whole source folder is reread each run, so overwrite (not append) keeps reruns from duplicating rows.
+questions.write.mode("overwrite").saveAsTable(f"{CATALOG}.{SCHEMA}.qa_log")
