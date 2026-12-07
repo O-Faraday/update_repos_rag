@@ -2,18 +2,27 @@
 resources:
   jobs:
     rag_refresh:
+      email_notifications:
+        on_failure:
+          - "<team email>"
       name: rag_refresh
       tasks:
         - task_key: refresh_docs
+          max_retries: 2
+          timeout_seconds: 600
           pipeline_task:
             pipeline_id: ${resources.pipelines.docs.id}
         - task_key: load_questions
+          max_retries: 2
+          timeout_seconds: 600
           notebook_task:
             notebook_path: ../src/rag/load_questions.py
             base_parameters:
               catalog: ${var.catalog}
               schema: ${var.schema}
         - task_key: build_index
+          max_retries: 2
+          timeout_seconds: 600
           depends_on:
             - task_key: refresh_docs
           notebook_task:
@@ -22,6 +31,8 @@ resources:
               catalog: ${var.catalog}
               schema: ${var.schema}
         - task_key: evaluate
+          max_retries: 2
+          timeout_seconds: 600
           depends_on:
             - task_key: build_index
             - task_key: load_questions
